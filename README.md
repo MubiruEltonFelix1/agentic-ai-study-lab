@@ -1,20 +1,44 @@
 # Agentic AI Study Lab
 
-Agentic AI Study Lab is a modular Python project that demonstrates a simple but realistic AI-agent workflow for learning support. The agent plans, gathers external knowledge from Wikipedia, summarizes it into beginner-friendly bullets, and proposes a practical learning path.
+Agentic AI Study Lab is my hands-on experiment in building a small but realistic learning assistant that behaves like an agent instead of a one-shot chatbot. Rather than only answering one prompt, the system runs a multi-stage workflow: it plans, chooses related topics, gathers context, synthesizes notes, and then proposes what to learn next.
 
-This project is designed for demos, coursework, and iterative extension.
+I built this lab to make the internal reasoning pipeline visible for coursework and demos. Each stage is intentionally separated into modules so I can explain, test, and improve the behavior one component at a time.
 
-## Key capabilities
+## What this lab is really about
 
-- LLM-driven planning and reasoning with ChatOpenAI
-- Automatic selection of related AI subtopics
-- Tool usage through Wikipedia retrieval
-- Structured summarization into concise study bullets
-- Learning path generation from gathered evidence
-- Multi-step memory transcript for transparent execution
-- Clean orchestration with separable modules
+At its core, this repository explores a practical question: how do we move from simple prompt-response interaction to structured, tool-using, memory-aware learning workflows? The project uses a seed topic such as Artificial Intelligence and turns it into a guided study session with clear intermediate artifacts.
 
-## Project structure
+The lab is not trying to be a production tutoring platform yet. It is designed as an educational architecture where every decision is inspectable: what topic was selected, what source was retrieved, how summaries were formed, and how the final learning path was assembled.
+
+## What makes it agentic
+
+The key idea is controlled sequencing. The orchestrator coordinates specialized components, each with a narrow responsibility, and stores outputs in memory after every stage. This gives the agent continuity between steps and makes the run traceable from start to finish. In practice, this means the system can justify where its study plan came from instead of returning a single opaque response.
+
+## Inside one run
+
+A normal run begins with a planning note for the seed topic, then expands into three related subtopics. For each subtopic, the retriever fetches Wikipedia context, the summarizer compresses it into beginner-friendly bullets, and the planner converts all collected notes into a numbered learning sequence with a mini-project direction. At the end, the memory transcript is printed so the complete reasoning trail is visible.
+
+## Why this project is useful
+
+This project demonstrates the full agent loop clearly, uses a modular architecture that is easier to maintain than a monolithic script, includes fallback behavior for malformed model output, and provides both modular and single-file implementations for learning and comparison.
+
+## Repository highlights
+
+The repository includes two execution styles: a modular architecture for extension work and a single-file script for quick comparison. It also includes focused documentation in the docs folder, so architecture and run instructions are separated from the main overview.
+
+### Module tour
+
+| Module | Role in the pipeline | Why it matters |
+| --- | --- | --- |
+| src/agent/orchestrator.py | Coordinates end-to-end flow | Keeps the workflow deterministic and easy to follow |
+| src/agent/topic_selector.py | Selects related topics from seed input | Expands scope from one topic to a study map |
+| src/tools/wikipedia_tool.py | Retrieves background context | Grounds outputs in external source material |
+| src/agent/summarizer.py | Converts source text into bullets | Produces compact notes for revision |
+| src/agent/planner.py | Builds numbered learning path | Turns notes into an actionable sequence |
+| src/agent/memory_store.py | Stores stage-by-stage transcript | Preserves observability across the run |
+| single_file_agent.py | Monolithic reference version | Useful for quick demos and architecture comparison |
+
+## Repository layout
 
 ```text
 agentic-ai-study-lab/
@@ -31,9 +55,9 @@ agentic-ai-study-lab/
     agent/
       orchestrator.py
       memory_store.py
-      topic_selector.py
-      summarizer.py
       planner.py
+      summarizer.py
+      topic_selector.py
     tools/
       wikipedia_tool.py
     utils/
@@ -42,74 +66,73 @@ agentic-ai-study-lab/
 
 ## Prerequisites
 
-- Python 3.10 to 3.13 recommended
-- OpenAI API key
-- Internet access for API and Wikipedia lookups
+Use Python 3.10-3.13 (recommended), an OpenAI API key, and an active internet connection for both OpenAI API calls and Wikipedia retrieval.
 
-Note: Python 3.14 can run parts of the stack, but current LangChain dependency paths may emit compatibility warnings.
+Python 3.14 note: the project can start, but current LangChain internals may emit compatibility warnings related to Pydantic v1.
 
-## Installation
+## Quick start
 
 1. Create and activate a virtual environment.
-2. Install dependencies:
 
-```bash
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+2. Install dependencies.
+
+```powershell
 pip install -r requirements.txt
 ```
 
-3. Create a local environment file from [.env.example](.env.example):
+3. Create local environment variables.
 
-```bash
-copy .env.example .env
+```powershell
+Copy-Item .env.example .env
 ```
 
-4. Set your key in .env:
+4. Set your API key in `.env`.
 
 ```env
 OPENAI_API_KEY=your_openai_api_key_here
 OPENAI_MODEL=gpt-4o-mini
 ```
 
-## Run options
+5. Run the modular implementation.
 
-Modular version:
-
-```bash
+```powershell
 python run_agent.py
 ```
 
-Single-file version:
+Optional: run the single-file version.
 
-```bash
+```powershell
 python single_file_agent.py
 ```
 
-## Runtime flow
+## Runtime stages
 
-1. Agent writes a short planning note.
-2. Agent selects 3 related topics.
-3. Agent retrieves Wikipedia summaries.
-4. Agent produces 2 to 3 bullets per topic.
-5. Agent generates a learning sequence and mini-project direction.
-6. Agent prints memory snapshot for traceability.
+1. Planning and reasoning note.
+2. Related topic selection.
+3. Wikipedia retrieval per topic.
+4. Topic summarization into bullets.
+5. Learning path generation.
+6. Memory snapshot output.
 
-## Push to GitHub safely
+## Configuration
 
-Yes, this repository is suitable to publish once secrets are kept local.
+Environment variables are loaded in `src/config.py`.
 
-- Keep .env local only.
-- Ensure your API key never appears in tracked files.
-- Rotate keys immediately if exposed.
-- Use [.gitignore](.gitignore) to prevent accidental secret commits.
+The required variable is OPENAI_API_KEY for authentication, and OPENAI_MODEL is optional with a default value of gpt-4o-mini.
 
-## Documentation index
+## Known limitations
 
-- Architecture details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- Setup and execution guide: [docs/RUN_GUIDE.md](docs/RUN_GUIDE.md)
+Memory is currently in-process only, automated tests are not yet included, and output quality can vary with API and network conditions.
 
-## Extension ideas
+## Documentation
 
-- Add new retrievers in src/tools (arXiv, YouTube transcripts, local notes).
-- Add new agent tasks in src/agent (quiz generation, flashcards, revision plans).
-- Persist memory in a database for long-running study sessions.
-- Add CLI arguments for custom seed topics.
+Architecture details are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and setup plus operations are in [docs/RUN_GUIDE.md](docs/RUN_GUIDE.md).
+
+## Extension roadmap
+
+Natural next steps include adding more retrieval tools such as arXiv or local-document loaders, supporting CLI arguments for custom seed topics, adding tests for selector/parser fallback behavior, and introducing pluggable memory backends such as SQLite or Redis.

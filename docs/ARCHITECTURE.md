@@ -1,80 +1,115 @@
-# Architecture Notes
+# Architecture Guide
 
-## Objective
+## Purpose
 
-The system is designed to demonstrate a complete agent loop with clear modular boundaries:
+This project implements an educational AI-agent pipeline with explicit modular boundaries so each stage can be inspected, replaced, or extended independently.
 
-- decide what to learn,
-- gather external evidence,
-- transform evidence into concise notes,
-- produce actionable next steps,
-- keep an auditable memory transcript.
+Primary goals:
 
-## High-level pipeline
+1. Keep the control flow transparent for coursework/demo scenarios.
+2. Separate orchestration logic from tool logic and prompt logic.
+3. Provide graceful fallback behavior when model output is imperfect.
 
-1. Initialize runtime configuration and LLM.
-2. Generate an initial reasoning note from a seed topic.
-3. Select related subtopics.
-4. Retrieve source context from Wikipedia.
-5. Summarize each topic into compact bullets.
-6. Build an ordered learning path.
-7. Persist and print memory transcript.
+## End-to-end flow
 
-## Component responsibilities
+At runtime, the agent executes this sequence:
 
-- run_agent.py
-	- Entry point for the modular implementation.
-	- Instantiates the orchestrator and triggers execution.
+1. Validate environment configuration and initialize the LLM.
+2. Generate a short planning note from a seed topic.
+3. Select 3 related AI topics.
+4. Retrieve Wikipedia summaries for each selected topic.
+5. Summarize each topic into 2-3 bullets.
+6. Generate a practical learning path from all topic bullets.
+7. Print a memory transcript of all major interactions.
 
-- src/config.py
-	- Loads environment variables.
-	- Exposes model configuration.
-	- Validates presence of OPENAI_API_KEY.
+## Component map
 
-- src/agent/orchestrator.py
-	- Coordinates the complete sequence.
-	- Wires planner, retriever, summarizer, and memory.
-	- Handles user-facing execution logging.
+### Entry points
 
-- src/agent/topic_selector.py
-	- Prompts the LLM to return related topics.
-	- Enforces a predictable fallback if output is not valid JSON.
+- `run_agent.py`
+  - Primary entry point for the modular architecture.
+  - Constructs and runs the orchestrator.
+- `single_file_agent.py`
+  - Compact end-to-end reference implementation in one file.
 
-- src/tools/wikipedia_tool.py
-	- Retrieves topic summaries from Wikipedia.
-	- Handles disambiguation and missing-page errors.
+### Runtime configuration
 
-- src/agent/summarizer.py
-	- Converts source text into 2 to 3 beginner-friendly bullets.
-	- Includes deterministic fallback bullets for reliability.
+- `src/config.py`
+  - Loads environment variables via `python-dotenv`.
+  - Defines model defaults (`OPENAI_MODEL`, `TEMPERATURE`).
+  - Validates required secret (`OPENAI_API_KEY`).
 
-- src/agent/planner.py
-	- Produces a numbered learning progression.
-	- Appends a mini-project direction for applied learning.
+### Orchestration layer
 
-- src/agent/memory_store.py
-	- Stores interaction steps in a lightweight in-memory transcript.
-	- Provides complete dump for traceability and demos.
+- `src/agent/orchestrator.py`
+  - Coordinates all execution stages.
+  - Owns lifecycle of LLM, memory, selector, retriever, summarizer, planner.
+  - Emits structured console output per step.
 
-- src/utils/console.py
-	- Standardizes step and detail printing output.
+### Agent subcomponents
 
-## Data flow
+- `src/agent/topic_selector.py`
+  - Requests related topics from the LLM.
+  - Expects JSON list output and applies fallback parsing when needed.
+- `src/agent/summarizer.py`
+  - Converts source context into beginner-friendly bullet points.
+  - Uses deterministic fallback bullets if formatting expectations are not met.
+- `src/agent/planner.py`
+  - Generates a numbered learning path and mini-project idea.
+- `src/agent/memory_store.py`
+  - Lightweight in-memory transcript store.
+  - Captures `User` and `Agent` entries after each stage.
 
-Seed Topic -> Topic Selection -> Wikipedia Retrieval -> Bullet Summaries -> Learning Path
+### Tooling and presentation
 
-Memory is updated after each stage so every major decision and output is visible in the final snapshot.
+- `src/tools/wikipedia_tool.py`
+  - Wrapper around `wikipedia` package summary retrieval.
+  - Handles disambiguation and missing-page errors gracefully.
+- `src/utils/console.py`
+  - Consistent terminal formatting for steps and detail blocks.
 
-## Design choices
+## Data contracts
 
-- Modular classes over a monolithic script for maintainability.
-- Simple text memory over heavyweight persistence for clarity.
-- Defensive fallbacks in LLM output parsing for stable demos.
-- Explicit step logging for presentation and grading evidence.
+Key in-memory structures passed between modules:
 
-## Execution variants
+- Related topics: `List[str]`
+- Raw retrieved knowledge: `Dict[str, str]` mapping topic -> source summary
+- Bullet summaries: `Dict[str, List[str]]` mapping topic -> bullet lines
+- Final learning path: `str`
+- Memory transcript: `List[str]` (rendered as newline-joined output)
 
-- Modular path: run_agent.py + src package
-- Monolithic path: single_file_agent.py
+## Sequence summary
 
-Both variants implement the same study-assistant behavior, with the modular version recommended for extension.
+`seed_topic` -> `TopicSelector` -> `WikipediaSearchTool` -> `TopicSummarizer` -> `LearningPathPlanner` -> `AgentMemoryStore.dump()`
+
+## Reliability strategy
+
+The architecture favors predictable behavior in demo settings:
+
+1. Topic selection has JSON parsing fallback.
+2. Summarization has fallback bullets.
+3. Wikipedia retrieval has explicit exception handling.
+4. Memory transcript provides observability for each stage.
+
+## Trade-offs
+
+- Strength: modular, readable, easy to evaluate in academic settings.
+- Strength: quick to extend with additional tools/components.
+- Limitation: no persistent memory backend.
+- Limitation: no automated tests yet.
+- Limitation: quality and latency depend on API/network response.
+
+## Compatibility notes
+
+- Recommended Python: 3.10-3.13.
+- Python 3.14 may surface LangChain compatibility warnings related to Pydantic v1 internals.
+- Project avoids deprecated `langchain.memory` dependency by using an internal memory store.
+
+## Extension points
+
+Suggested high-impact extension areas:
+
+1. Add retrievers in `src/tools` (arXiv, local PDFs, web search).
+2. Add post-processing modules (quiz generation, revision plans).
+3. Add persistence layer for memory snapshots.
+4. Add validation tests for parser and fallback behavior.
